@@ -1,0 +1,21 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+
+# Personal data: face photos stay on your computer, not on GitHub.
+data/
+datasets/
+outputs/
+runs/
+
+# Trained models: the weights are large and the .json files list the people they know.
+# Train your own with train_detector.py and train_recognizer.py.
+models/
+*.mp4
+*.heic
+*.HEIC
+
+# Old test output
+result.jpg

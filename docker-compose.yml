@@ -1,0 +1,21 @@
+services:
+  api:
+    build: .
+    image: face-vision-api
+    ports:
+      - "8000:8000"
+    # Your photos and trained models stay on your computer and are shared with the container,
+    # so enrolled people and retrained models survive restarts.
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./outputs:/app/outputs
+      - ./runs:/app/runs
+    environment:
+      - FV_DEVICE=cpu
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+    restart: unless-stopped

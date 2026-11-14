@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101010">
+<meta name="color-scheme" content="dark">
+<title>Face Vision is not running</title>
+<style>
+  :root { --canvas: #101010; --soft: #1a1a1a; --line: #3d3a39; --ink: #f2f2f2; --body: #bdbdbd; --mute: #8b949e; --green: #00d992; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--canvas); color: var(--ink); display: grid; place-items: center; padding: 24px;
+    font: 400 16px/1.6 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 520px; border: 1px solid var(--line); border-radius: 8px; padding: 28px; }
+  .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--mute); }
+  h1 { font-size: 28px; font-weight: 400; letter-spacing: -0.6px; line-height: 1.15; margin: 10px 0 12px; color: #fff; }
+  p { color: var(--body); margin: 0 0 12px; }
+  code { font: 400 13px/18px "SFMono-Regular", ui-monospace, Menlo, monospace; background: var(--soft); border: 1px solid var(--line); color: #f5f6f7; padding: 2px 8px; border-radius: 6px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 20px; padding-top: 20px; border-top: 1px dashed rgba(79, 93, 117, .4); }
+  button {
+    min-height: 44px; padding: 10px 16px; border: 0; border-radius: 6px; cursor: pointer;
+    background: var(--green); color: #101010; font: 600 16px/24px Inter, system-ui, sans-serif;
+  }
+  .waiting { display: inline-flex; gap: 8px; align-items: center; color: var(--mute); font-size: 14px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse 1.8s ease-out infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(0, 217, 146, .6); } 70%, 100% { box-shadow: 0 0 0 6px rgba(0, 217, 146, 0); } }
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">Face Vision</div>
+  <h1>The Face Vision server isn't running.</h1>
+  <p>Double-click <code>Face Vision.command</code> in the project folder, or run this in Terminal:</p>
+  <p><code>python app.py</code></p>
+  <div class="row">
+    <button type="button" onclick="location.reload()">Try again</button>
+    <span class="waiting"><span class="dot"></span>Opens by itself when the server starts</span>
+  </div>
+</main>
+<script>
+  // reload as soon as the server answers again
+  setInterval(() => {
+    fetch("/health", { cache: "no-store" }).then((res) => { if (res.ok) location.reload(); }).catch(() => {});
+  }, 3000);
+</script>
+</body>
+</html>
