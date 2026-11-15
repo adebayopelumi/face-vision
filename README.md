@@ -350,6 +350,7 @@ Every value in [config.py](config.py) can be set with an environment variable, f
 | `FV_MIN_SIM` | `0` | Fixed similarity threshold (0 means use the one learned in training) |
 | `FV_FACE_CONF` / `FV_OBJECT_CONF` | `0.5` / `0.7` | Detection confidence thresholds: boxes below them are not shown |
 | `FV_UNKNOWN_FACE_CONF` | `0.6` | An **Unknown** face is only shown when the face detector is at least this sure it's a face (recognised people still show from `FV_FACE_CONF`) |
+| `FV_MIRROR_CAMERA` | `true` | Show the webcam like a mirror: move left and you move left on screen (`false` = as the camera sees it; `run_live.py --no-mirror` does the same) |
 | `FV_CAMERA_HFOV_DEG` | `60` | Webcam field of view, used for distances |
 | `FV_AUTO_RETRAIN_EPOCHS` | `30` | Epochs for automatic retraining |
 | `FV_HOST` / `FV_PORT` | `127.0.0.1` / `8000` | Where `python app.py` listens |

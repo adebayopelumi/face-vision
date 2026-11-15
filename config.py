@@ -75,6 +75,8 @@ MAX_PENDING_GROUPS = 40
 AUTO_RETRAIN_EPOCHS = _env("AUTO_RETRAIN_EPOCHS", 30, int)
 
 # ---------------------------------------------------------------- distance estimate
+# show the webcam like a mirror (move left, the picture moves left), as video-call apps do
+MIRROR_CAMERA = _env("MIRROR_CAMERA", True, bool)
 CAMERA_HFOV_DEG = _env("CAMERA_HFOV_DEG", 60.0, float)  # typical laptop webcam field of view
 FOCAL_LENGTH_PX = _env("FOCAL_LENGTH_PX", 0.0, float)   # 0 = work it out from the field of view
 FACE_WIDTH_M = 0.15                                     # average adult face width

@@ -161,3 +161,58 @@ def test_registration_checks_every_photo_even_on_the_same_track():
         session._capture(red, {"faces": [dict(face)]}, t=i)
     session._capture(blue, {"faces": [dict(face)]}, t=5)   # someone else in the same spot, same track id
     assert len(session._reg.crops) == 3 and "Lost" in session._reg.message
+
+
+class FakeWebcam:
+    """A 'camera' whose left half is white and right half black."""
+
+    def __init__(self, source):
+        self.frame = np.zeros((240, 320, 3), np.uint8)
+        self.frame[:, :160] = 255
+
+    def isOpened(self):
+        return True
+
+    def get(self, prop):
+        return 30.0
+
+    def set(self, prop, value):
+        return True
+
+    def read(self):
+        time.sleep(0.01)
+        return True, self.frame.copy()
+
+    def release(self):
+        pass
+
+
+@pytest.mark.parametrize("mirror", [True, False])
+def test_webcam_is_shown_like_a_mirror(live_app, monkeypatch, mirror):
+    import vision.live
+
+    client, live, _, _ = live_app
+    monkeypatch.setattr(vision.live.cv2, "VideoCapture", FakeWebcam)
+    live.mirror = mirror
+    assert client.post("/api/live/start", json={"camera": 0}).status_code == 200
+    assert wait_for(lambda: live.latest_view()[0] is not None)
+    view = live.latest_view()[0]
+    left, right = int(view[5, 5].mean()), int(view[5, -5].mean())
+    assert (left, right) == ((0, 255) if mirror else (255, 0))   # mirrored: the white half is now on the right
+    live.stop()
+
+
+def test_video_files_are_not_mirrored(live_app, tmp_path):
+    import cv2
+
+    client, live, _, _ = live_app
+    clip = tmp_path / "half_white.avi"
+    writer = cv2.VideoWriter(str(clip), cv2.VideoWriter_fourcc(*"MJPG"), 10, (320, 240))
+    for _ in range(30):
+        writer.write(FakeWebcam(0).frame)
+    writer.release()
+    live.mirror = True
+    assert client.post("/api/live/start", json={"source": str(clip)}).status_code == 200
+    assert wait_for(lambda: live.latest_view()[0] is not None)
+    view = live.latest_view()[0]
+    assert view[5, 5].mean() > 200 and view[5, -5].mean() < 50

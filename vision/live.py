@@ -77,6 +77,7 @@ class LiveSession:
     def __init__(self, pipeline, objects: bool = True, faces: bool = True, every: int = 1,
                  needed: int | None = None, interval: float | None = None, stream_width: int = 1280,
                  jpeg_quality: int = 80, show_status: bool = False, max_frames: int = 0,
+                 mirror: bool | None = None,
                  on_frame: Callable[[int, float, np.ndarray, dict, bool], None] | None = None,
                  log: Callable[[str], None] = print):
         self.pipeline = pipeline
@@ -87,6 +88,7 @@ class LiveSession:
         self.stream_width, self.jpeg_quality = stream_width, jpeg_quality
         self.show_status = show_status
         self.max_frames = max_frames
+        self.mirror = config.MIRROR_CAMERA if mirror is None else mirror   # webcams only, not video files
         self.on_frame = on_frame
         self.log = log
         self.paused = False
@@ -199,6 +201,8 @@ class LiveSession:
                     if is_camera:
                         error = "The camera stopped sending frames."
                     break
+                if is_camera and self.mirror:
+                    frame = cv2.flip(frame, 1)   # like a mirror; boxes, left/right and photos all follow
                 self.frame_no += 1
                 t = time.time() - started if is_camera else self.frame_no / fps_in
                 analysed = result is None or self.frame_no % self.every == 0

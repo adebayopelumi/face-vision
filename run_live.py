@@ -86,6 +86,7 @@ def main() -> int:
     ap.add_argument("--device", default=None, help="auto, cpu, mps or cuda")
     ap.add_argument("--no-objects", action="store_true", help="skip everyday-object detection")
     ap.add_argument("--no-faces", action="store_true", help="skip face detection/recognition")
+    ap.add_argument("--no-mirror", action="store_true", help="show the webcam as the camera sees it, not mirrored")
     ap.add_argument("--every", type=int, default=1, help="analyse every Nth frame (faster on slow machines)")
     ap.add_argument("--save", type=Path, help="write the annotated video to this .mp4 file")
     ap.add_argument("--report", type=Path, help="write a text report (and a .csv next to it) of what was seen")
@@ -114,7 +115,8 @@ def main() -> int:
             recording["log"].add(frame_no, t, result)
 
     session = LiveSession(pipeline, objects=not args.no_objects, faces=not args.no_faces, every=args.every,
-                          show_status=True, max_frames=args.max_frames, on_frame=on_frame)
+                          show_status=True, max_frames=args.max_frames, on_frame=on_frame,
+                          mirror=False if args.no_mirror else None)
     try:
         session.start(source, loop=False, realtime=False)
     except CameraError as exc:
