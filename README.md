@@ -1,18 +1,165 @@
 # Face Vision
 
-Object detection plus face detection and recognition, where **both face models are trained by you, on photos you collect and label yourself.**
+**Real-time object detection and face recognition, on a laptop.**
 
-* **Live webcam (the main mode):** double-click `Face Vision.command` (or run `python app.py` and open http://127.0.0.1:8000), then click **Start camera**. Everything is shown in real time. A sidebar switches between two pages: **Live feed** and **Upload**.
-* **An app, not just a website:** install it from Chrome or Safari and it opens in its own window from the Dock (see "Install it as an app").
-* **Objects:** box, label, distance from the camera and direction (left / center / right).
-* **Faces:** box, the person's name (or "Unknown"), distance and direction.
-* **Register new people from the live feed.** Nobody is photographed on their own. Click **Register new person?**, 120 photos of the unknown face are taken (about a minute), you type the name, the recognizer retrains in the background, and the name appears on the live feed without restarting anything.
-* **Endpoint** (Flask). Upload a **photo or a video** from **Postman**, the web page or `curl`. You get back:
-  * the annotated photo or video, with boxes, names and distances;
-  * a **text report** of everything detected;
-  * a **CSV** you can open in Excel.
+It finds people, cars and 80 kinds of everyday objects with their distance and direction, names the faces it knows, and learns a new person in about a minute. I trained the face models on my own labelled photos, and everything runs on-device.
 
-  It runs in Docker.
+<p align="center">
+  <img src="docs/images/objects-group.jpg" width="45%" alt="Seven people detected in a group photo, each with distance and direction">
+  &nbsp;
+  <img src="docs/images/objects-street.jpg" width="45%" alt="Two cars and two pedestrians detected on a street">
+</p>
+<p align="center"><sub>7 people at 4.4–5.2 m &nbsp;·&nbsp; 2 cars and 2 people, up to 24 m away</sub></p>
+
+**Object detection** · **Face recognition** · YOLOv8 · PyTorch · OpenCV · Flask API · Docker · Web app (PWA)
+
+## At a glance
+
+| **80** | **10 fps** | **0.994** | **100%** | **~1 min** |
+|:-:|:-:|:-:|:-:|:-:|
+| object types it can find, people and cars included | live at 1920×1080 on a MacBook Air (M2) | face detection mAP@50 on held-out photos | face recognition accuracy on 238 held-out photos | to register a new person |
+
+| What it does | |
+|---|---|
+| **Sees people, cars and more** | 80 everyday object types from a YOLOv8 model, each with a confidence score. Anything under 70% sure is hidden, so false alarms stay off screen. |
+| **Finds and names faces** | A face detector I fine-tuned on 1,031 hand-labelled photos, and a CNN I built from scratch that names the people it knows. Strangers show as *Unknown*. |
+| **Distance and direction** | Metres from the camera and left / centre / right for every object and face, from one ordinary webcam or photo. |
+| **Adds people live** | One click takes 120 photos in about a minute. The model retrains in the background and the name appears without a restart. |
+
+<p align="center"><img src="docs/images/objects-cars.jpg" width="80%" alt="Five parked cars detected, each with distance and direction"></p>
+<p align="center"><sub>5 parked cars, 3.7 m to 16 m away</sub></p>
+
+## Object detection
+
+People, cars and everyday objects, with distance and direction.
+
+<p align="center">
+  <img src="docs/images/objects-people.jpg" width="40%" alt="Two people detected at 1.1 m and 1.4 m">
+  &nbsp;
+  <img src="docs/images/objects-motorcycles.jpg" width="40%" alt="Two motorcycles detected at 1.9 m and 5.2 m">
+</p>
+<p align="center"><sub>Two people, 1.1 m and 1.4 m from the camera &nbsp;·&nbsp; Motorcycles 1.9 m and 5.2 m away, one left, one centre</sub></p>
+
+* **80 object types** from the COCO dataset (people, cars, motorcycles, bags, phones, chairs and more), each with a confidence score.
+* **Fewer false alarms:** anything under 70% sure is hidden, so a desk fan is never labelled a tennis racket.
+* **Distance in metres** from one camera, using the pinhole-camera model: typical real size × focal length ÷ size in pixels. Someone only partly in view is measured by shoulder width.
+* **Direction** for every box: left, centre or right.
+* **Live, photos and video:** video reports list each object with when it was first and last seen and how close it came.
+* **Fast:** a 12-megapixel phone photo is analysed in under half a second on a MacBook Air.
+
+## Face recognition: register a new person in about a minute, with no restart
+
+<p align="center">
+  <img src="docs/images/register-capturing.jpg" width="49%" alt="Taking photos of a new person on the live feed">
+  <img src="docs/images/register-name.jpg" width="49%" alt="Naming the new person after 120 photos">
+</p>
+<p align="center"><sub>Taking photos: the face being registered is outlined in amber, with a progress bar &nbsp;·&nbsp; All 120 photos are shown for a quick check before they are named and saved</sub></p>
+
+1. **Click "Register new person?"** Nothing is photographed before this click.
+2. **120 photos in about a minute.** One every half second. Blurry or tiny faces are skipped, and every photo is checked against the others so a passer-by can't slip in.
+3. **Type the name.** A new name, or an existing one to add more photos to that person.
+4. **Retrains in the background.** Warm-starts from the current model (about 3½ minutes on the Apple GPU), then swaps in live.
+
+## How it works
+
+One model for objects, two in a row for faces. The green steps are models I trained.
+
+```mermaid
+flowchart LR
+    F["Frame<br/>webcam, photo or video"] --> OD["Object detector<br/>YOLOv8n, pre-trained on COCO"]
+    OD --> CF["Confidence filter<br/>under 70% dropped"]
+    CF --> DD["Distance and direction<br/>pinhole camera, left / centre / right"]
+    F --> FD["Face detector<br/>YOLOv8n, fine-tuned by me"]
+    FD --> FC["Face crops<br/>112×112"]
+    FC --> RC["Recognizer CNN<br/>from scratch, 128-number embedding"]
+    RC --> CM["Cosine match<br/>+ learned threshold, else Unknown"]
+    CM --> TR["Tracker<br/>majority-vote name"]
+    DD --> OUT["Live web app · REST API · reports · desktop window"]
+    TR --> OUT
+    classDef mine stroke:#00d992,stroke-width:3px
+    class FD,RC mine
+```
+
+The camera thread, web requests and background training share the models safely behind a lock.
+
+## The models
+
+Trained on my own data, measured on photos they never saw.
+
+### Face detector
+
+YOLOv8n fine-tuned from COCO weights on 1,031 photos I labelled by hand (825 for training, 206 held out), 50 epochs on the Apple GPU.
+
+| Precision | Recall | mAP@50 | mAP@50-95 |
+|:-:|:-:|:-:|:-:|
+| 0.995 | 0.994 | **0.994** | 0.869 |
+
+<img src="docs/images/chart-detector.png" width="720" alt="Face detector mAP rising over 50 epochs">
+
+### Face recognizer, my own CNN
+
+1.2 million weights, starting from random numbers. Four conv blocks, then a 128-number embedding and a cosine classifier with a CosFace margin, so strangers land far from everyone and read as *Unknown*.
+
+| Validation accuracy, from random weights | Epochs to reach 100% | Parameters |
+|:-:|:-:|:-:|
+| 22% → **100%** | 31 | 1.2 M |
+
+<img src="docs/images/chart-recognizer.png" width="720" alt="Face recognizer accuracy over 69 epochs">
+
+Training accuracy stays lower on purpose: training photos are randomly cropped, flipped, rotated and recoloured.
+
+## Upload and REST API
+
+Drop in a photo or video, or call the REST API. The Upload page and Postman use the same endpoint. You get the file back with boxes drawn on it, a plain-text report and a CSV.
+
+<p align="center"><img src="docs/images/upload-street.jpg" width="85%" alt="Upload result for a street photo: 4 objects with distance and direction, and the text report"></p>
+
+```bash
+# a photo → JSON
+curl -F file=@photo.jpg http://localhost:8000/api/detect
+
+# a video → annotated video
+curl -F file=@clip.mp4 -o result.mp4 "http://localhost:8000/api/detect?return=video"
+```
+
+Returns `json`, `image`, `video`, `report` (.txt) or `csv`.
+
+* Reads **JPG, PNG, HEIC** (iPhone photos), **MP4 and MOV**.
+* Video reports list each person and object with **first and last seen** time and closest distance.
+* Endpoints to **add, rename, merge and delete** people and to trigger retraining.
+
+## Engineering
+
+Built like a product, not a notebook.
+
+| | |
+|---|---|
+| **Installable web app** | A sidebar app with Live and Upload pages that installs to the Dock (PWA), with an offline page when the server is off. |
+| **Retrains while it runs** | A background trainer warm-starts from the current model, then swaps the new one in. The camera never stops. |
+| **Private by design** | Runs fully on-device. Face photos and trained models are kept out of git and out of the Docker image. |
+| **Dockerised** | One command, `docker compose up`: a CPU PyTorch image for the upload API, with data mounted as volumes. |
+| **60 automated tests** | pytest coverage for the API, the live feed, registration, recognition, distances and the drawing code. |
+| **Runs on any hardware** | Picks the Apple GPU (MPS), an NVIDIA GPU (CUDA) or the CPU automatically. |
+| **Careful photo capture** | Skips blurry and tiny faces, and compares face embeddings so every photo is the same person. |
+| **Tuned for real use** | Confidence cut-offs, face tracking and a learned similarity threshold, all adjustable with settings. |
+
+## Work with me
+
+Need computer vision in your product? I build models, APIs and apps like this one end to end: data, training, testing and deployment.
+
+1. Object detection models trained on your own images
+2. Face recognition and people counting on live cameras
+3. REST APIs that turn photos and video into data, reports and CSVs
+4. Web apps and dashboards around your models
+5. Dockerised, tested and ready to deploy
+
+---
+
+# Run it yourself
+
+The rest of this README is the hands-on guide: set it up, collect and label your own photos, train both face models, then run it.
+
+**Quick start** (once the models are trained): double-click `Face Vision.command`, or run `python app.py` and open http://127.0.0.1:8000, then click **Start camera**. The sidebar switches between the **Live feed** and **Upload** pages.
 
 ## What is trained by you, and what is pre-trained
 
@@ -361,7 +508,7 @@ Every value in [config.py](config.py) can be set with an environment variable, f
 
 * **Variety beats quantity.** 60 photos taken in one minute are almost identical. The model then knows you only in that exact light and pose, and calls you Unknown elsewhere. Capture several sessions: different days, rooms, lighting, angles and distances.
 * **More people means better "Unknown" detection.** With only 2 people, the CNN mostly learns "A vs B". Adding people, or adding `data/other_faces/`, teaches it what makes faces differ in general.
-* **Distance is an estimate.** It assumes typical real-world sizes (a face is about 15 cm wide, a person about 1.7 m tall). For better face distances, run `python calibrate_camera.py --distance 1.0` once.
+* **Distance is an estimate.** It assumes typical real-world sizes (a face is about 15 cm wide, a person about 1.7 m tall). When only part of a person is in view (head and shoulders, or waist up), their shoulder width (about 50 cm) is used instead of their height, so a close-up person isn't reported metres away. For better face distances, run `python calibrate_camera.py --distance 1.0` once.
 * **Check the photos before you name someone.** The registration window shows every photo. Capture only continues with a face that looks like the photos taken so far, but with only 2 known people the model's idea of "looks like" is rough, so a stranger who steps into the exact same spot could still slip in. If any photo shows the wrong person, click **Retake**.
 * **Not recognised in new lighting?** Register yourself again under your own name: the new photos are added to you and the model learns your face in those conditions.
   * After every training run, people whose average embeddings are very alike are flagged as possible duplicates (in `manage_people.py list` and `/api/status`). Fix one with `python manage_people.py merge Person_3 Pelumi`, then retrain.
