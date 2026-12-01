@@ -55,16 +55,28 @@ def focal_length_px(frame_width: int) -> float:
 
 
 PERSON_WIDTH_M = 0.5  # shoulder-to-shoulder incl. arms, used when the body is cut off
+EDGE_MARGIN = 0.02    # a box within 2% of the top or bottom edge is treated as cut off by the frame
+FULL_BODY_RATIO = 1.6  # a whole standing person is at least this much taller than wide
+
+
+def person_is_partly_visible(box, frame_height: int | None = None) -> bool:
+    """True for a head-and-shoulders or waist-up view: the box reaches the top or bottom
+    of the frame (detectors stop a few pixels short of it), or it is too squat for a whole body."""
+    x1, y1, x2, y2 = box[:4]
+    if frame_height:
+        margin = max(2.0, EDGE_MARGIN * frame_height)
+        if y1 <= margin or y2 >= frame_height - margin:
+            return True
+    return (y2 - y1) < FULL_BODY_RATIO * (x2 - x1)
 
 
 def estimate_distance(box, frame_width: int, label: str, frame_height: int | None = None) -> float | None:
     x1, y1, x2, y2 = box[:4]
-    cut_off = frame_height is not None and (y1 <= 2 or y2 >= frame_height - 2)
     if label == "face":
         size_px, real_m = x2 - x1, config.FACE_WIDTH_M
-    elif label == "person" and cut_off:
-        # Only part of the body is visible (e.g. a waist-up photo), so its height would
-        # make the person look too close. Shoulder width is still fully visible.
+    elif label == "person" and person_is_partly_visible(box, frame_height):
+        # Only part of the body is visible, so its height would make the person look much
+        # further away than they are. Shoulder width is still fully visible.
         size_px, real_m = x2 - x1, PERSON_WIDTH_M
     else:
         size_px, real_m = y2 - y1, TYPICAL_HEIGHT_M.get(label, DEFAULT_HEIGHT_M)

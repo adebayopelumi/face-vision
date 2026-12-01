@@ -23,6 +23,23 @@ def test_person_cut_off_by_the_photo_edge_uses_width():
     assert cut_off != full_height
 
 
+def test_close_up_person_is_as_near_as_their_face():
+    # a real webcam frame: face 0.5 m away, the "person" box stops 9 px above the bottom edge
+    face = estimate_distance((660, 301, 1203, 864), 1920, "face")
+    person = estimate_distance((294, 102, 1756, 1071), 1920, "person", frame_height=1080)
+    assert face == pytest.approx(0.5, abs=0.1)
+    assert person == pytest.approx(face, abs=0.2)          # was 3.1 m before the fix
+    # head and shoulders, even without knowing the frame size: too squat to be a whole body
+    assert estimate_distance((294, 102, 1756, 1071), 1920, "person") == person
+
+
+def test_whole_person_in_the_middle_of_the_frame_still_uses_height():
+    # standing 3-4 m away, well inside a 1080p frame
+    box = (900, 300, 1050, 800)
+    expected = round(1.70 * 1662.77 / 500, 2)
+    assert estimate_distance(box, 1920, "person", frame_height=1080) == pytest.approx(expected, abs=0.02)
+
+
 def test_labels_scale_with_image_size():
     from vision.drawing import text_scale
 
